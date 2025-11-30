@@ -1,0 +1,67 @@
+version: "3.8"
+
+services:
+  db:
+    image: mariadb:10.9
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: change_me_root_pw
+      MYSQL_DATABASE: gitea
+      MYSQL_USER: gitea
+      MYSQL_PASSWORD: change_me_gitea_pw
+    volumes:
+      - db_data:/var/lib/mysql
+
+  gitea:
+    image: gitea/gitea:latest
+    depends_on:
+      - db
+    environment:
+      USER_UID: 1000
+      USER_GID: 1000
+      DB_TYPE: mysql
+      DB_HOST: db:3306
+      DB_NAME: gitea
+      DB_USER: gitea
+      DB_PASSWD: change_me_gitea_pw
+    ports:
+      - "3000:3000"   # web
+      - "2222:22"     # ssh (optional)
+    volumes:
+      - gitea_data:/data
+    restart: always
+
+  php-fpm:
+    image: php:8.1-fpm
+    volumes:
+      - /var/www:/var/www
+    restart: always
+
+  nginx:
+    image: nginx:stable
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/www:/var/www:rw
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/ssl:/etc/nginx/ssl
+    depends_on:
+      - php-fpm
+    restart: always
+
+  deployer:
+    build: ./deployer
+    volumes:
+      - /var/www:/var/www
+      - /var/run/docker.sock:/var/run/docker.sock   # optional, if need docker ops
+    environment:
+      SECRET_TOKEN: "change_me_webhook_secret"
+      BASE_DOMAIN: "prima.id"
+    ports:
+      - "9000:9000"
+    restart: always
+
+volumes:
+  db_data:
+  gitea_data:
